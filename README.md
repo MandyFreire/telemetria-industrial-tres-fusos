@@ -14,6 +14,7 @@ Três sorters de intralogística em três países, cada um falando um protocolo 
 | [ALARMES.md](ALARMES.md) | O que vira alarme, com que severidade, e o que fazer em cada um |
 | [FALHAS.md](FALHAS.md) | Falhas prontas para provocar e o que observar |
 | [zabbix/README.md](zabbix/README.md) | O template do Zabbix: macros, itens e gatilhos |
+| [seguranca/README.md](seguranca/README.md) | Um intruso escreve no CLP: o que o SCADA vê e o que o Suricata vê |
 | [docs/plano-aws.md](docs/plano-aws.md) | Plano para a AWS, com custo por mês, alternativas e fases |
 
 ![Antes e depois da normalização do tempo](results/antes_depois.png)

@@ -1,0 +1,44 @@
+%YAML 1.1
+---
+# Configuração mínima do Suricata 7 para vigiar só o Modbus de São Paulo.
+# Na bancada os endereços são de loopback. Numa rede de verdade, troque pelos IPs do gateway e do CLP.
+vars:
+  address-groups:
+    GATEWAY_SP: "127.0.0.1"
+    CLP_SP: "127.0.0.1"
+  port-groups:
+    MODBUS_SP: "5020"
+
+app-layer:
+  protocols:
+    modbus:
+      enabled: yes              # vem desligado no arquivo padrão
+      detection-ports:
+        dp: 5020                # a porta do simulador; em campo é a 502
+      stream-depth: 0           # a conexão Modbus fica aberta por dias, então o fluxo é lido inteiro
+
+af-packet:
+  - interface: lo
+    cluster-id: 99
+    cluster-type: cluster_flow
+    tpacket-v3: yes
+    block-size: 1048576       # em lo o quadro chega a 64 KB e não cabe no bloco padrão
+
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert
+        - stats
+
+stats:
+  enabled: yes
+  interval: 5
+
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes

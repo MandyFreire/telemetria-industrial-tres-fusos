@@ -93,7 +93,7 @@ Cinza é normal. Âmbar pede atenção e vermelho pede ação. Os JSON em `grafa
 É um projeto de estudo e tem simplificações que não servem para produção:
 
 - Grafana aberto para leitura sem login, e senhas de exemplo no compose. As portas só escutam em `127.0.0.1`.
-- MQTT sem usuário nem TLS. Modbus TCP não tem autenticação por natureza, e por isso deve ficar numa rede separada.
+- MQTT sem usuário nem TLS. Modbus TCP não tem autenticação por natureza, e por isso deve ficar numa rede separada. O que acontece quando um intruso alcança o CLP está em [seguranca/](seguranca/README.md).
 - O usuário do Grafana no banco também grava. Em produção ele seria só de leitura.
 
 ## 9. O que muda em produção

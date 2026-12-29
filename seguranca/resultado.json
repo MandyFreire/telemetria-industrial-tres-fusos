@@ -1,0 +1,146 @@
+{
+ "rodado_em_utc": "2026-12-29T10:53:22+00:00",
+ "suricata": "This is Suricata version 7.0.3 RELEASE",
+ "criterios": {
+  "S1": {
+   "criterio": "O que o gateway grava depois do ataque (velocidade, estado, contador, qualidade) é igual ao de uma parada normal",
+   "passou": true
+  },
+  "S2": {
+   "criterio": "O Suricata dispara as três regras durante o ataque",
+   "passou": true
+  },
+  "S3": {
+   "criterio": "Nenhum alerta com origem no gateway, nem na operação nem na parada normal",
+   "passou": true
+  }
+ },
+ "scada": {
+  "operacao": {
+   "velocidade": [
+    [
+     2.0,
+     "GOOD"
+    ]
+   ],
+   "estado": [
+    [
+     1,
+     "GOOD"
+    ]
+   ],
+   "caixas_na_janela": 11,
+   "qualidade": [
+    "GOOD"
+   ],
+   "leituras": 16
+  },
+  "parada_normal": {
+   "velocidade": [
+    [
+     0.0,
+     "GOOD"
+    ]
+   ],
+   "estado": [
+    [
+     0,
+     "GOOD"
+    ]
+   ],
+   "caixas_na_janela": 0,
+   "qualidade": [
+    "GOOD"
+   ],
+   "leituras": 11
+  },
+  "depois_do_ataque": {
+   "velocidade": [
+    [
+     0.0,
+     "GOOD"
+    ]
+   ],
+   "estado": [
+    [
+     0,
+     "GOOD"
+    ]
+   ],
+   "caixas_na_janela": 0,
+   "qualidade": [
+    "GOOD"
+   ],
+   "leituras": 10
+  },
+  "parada_carimbada_pelo_clp": {
+   "antes_do_ataque": "2026-12-29T10:53:31+00:00",
+   "depois_do_ataque": "2026-12-29T10:53:31+00:00"
+  }
+ },
+ "mapa_lido_pelo_intruso": [
+  0,
+  16384,
+  0,
+  1018,
+  1,
+  2026,
+  12,
+  29,
+  8,
+  0,
+  41,
+  2026,
+  12,
+  29,
+  8,
+  0,
+  30
+ ],
+ "suricata_alertas_por_origem": {
+  "127.0.0.2": {
+   "cliente fora da lista": 1,
+   "escrita de host não autorizado": 2,
+   "escrita no registrador de estado": 1
+  }
+ },
+ "alertas": [
+  {
+   "hora": "2026-12-29T10:53:40.995027+0000",
+   "origem": "127.0.0.2",
+   "regra": "SP Modbus: cliente fora da lista falando com o CLP"
+  },
+  {
+   "hora": "2026-12-29T10:53:41.096640+0000",
+   "origem": "127.0.0.2",
+   "regra": "SP Modbus: escrita de host não autorizado"
+  },
+  {
+   "hora": "2026-12-29T10:53:41.096640+0000",
+   "origem": "127.0.0.2",
+   "regra": "SP Modbus: escrita no registrador de estado do sorter"
+  },
+  {
+   "hora": "2026-12-29T10:53:41.096824+0000",
+   "origem": "127.0.0.2",
+   "regra": "SP Modbus: escrita de host não autorizado"
+  }
+ ],
+ "pacotes": {
+  "vistos": 324,
+  "perdidos": 0
+ },
+ "formas_de_endereco": {
+  "address 1": 1,
+  "address 2": 1,
+  "address 3": 0,
+  "address 4": 0,
+  "address 5": 1,
+  "address 6": 0,
+  "address >3": 1,
+  "address >4": 1,
+  "address 4<>6": 1,
+  "address 4, value 0": 0,
+  "address 5, value 0": 1
+ }
+}
