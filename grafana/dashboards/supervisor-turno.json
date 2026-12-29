@@ -1,0 +1,771 @@
+{
+  "uid": "supervisor-turno",
+  "title": "Supervisor do turno, sorter",
+  "tags": [
+    "didatico",
+    "turno",
+    "utc"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "2027-10-30T05:00:00.000Z",
+    "to": "2027-10-31T05:00:00.000Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "site",
+        "label": "Site",
+        "query": "sao-paulo,irlanda,mexico",
+        "current": {
+          "text": "irlanda",
+          "value": "irlanda"
+        },
+        "options": [
+          {
+            "text": "sao-paulo",
+            "value": "sao-paulo",
+            "selected": false
+          },
+          {
+            "text": "irlanda",
+            "value": "irlanda",
+            "selected": true
+          },
+          {
+            "text": "mexico",
+            "value": "mexico",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Visão geral",
+      "url": "/d/visao-geral",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Supervisor do turno",
+      "url": "/d/supervisor-turno",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Integração",
+      "url": "/d/tres-fusos",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Plantão",
+      "url": "/d/plantao",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tooltip": ""
+    }
+  ],
+  "panels": [
+    {
+      "type": "text",
+      "options": {
+        "mode": "markdown",
+        "content": "**Supervisor do turno.** O turno é fechado na hora local do site; o dado é guardado em UTC. Na troca de horário de verão o turno da noite tem 9 h ou 7 h, e a meta acompanha. Metas, taxas e causas são exemplo ilustrativo."
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Turno atual",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH t AS (SELECT * FROM turno WHERE site = '$site' AND inicio_utc <= $__timeTo()::timestamptz AND fim_utc > $__timeTo()::timestamptz),\nc AS (SELECT coalesce(sum(lidas + no_read), 0) AS caixas FROM contagem, t\n      WHERE contagem.site = t.site AND ts >= t.inicio_utc AND ts < $__timeTo()::timestamptz),\np AS (SELECT coalesce(sum(EXTRACT(EPOCH FROM (least(fim, $__timeTo()::timestamptz) - greatest(inicio, t.inicio_utc)))) / 60, 0) AS minutos\n      FROM parada, t WHERE parada.site = t.site AND fim > t.inicio_utc AND inicio < $__timeTo()::timestamptz)\nSELECT t.turno || ', ' || to_char(t.inicio_utc AT TIME ZONE t.tz, 'DD/MM HH24:MI') || ' até ' || to_char(t.fim_utc AT TIME ZONE t.tz, 'DD/MM HH24:MI') AS \"Turno (hora local)\",\n       round((EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600)::numeric, 1) AS \"Duração real (h)\",\n       c.caixas AS \"Caixas no turno\",\n       round((100 * c.caixas / nullif(t.meta_caixas_h * EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - t.inicio_utc)) / 3600, 0))::numeric) AS \"% da meta até agora\",\n       round((c.caixas / nullif(EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - t.inicio_utc)) / 3600, 0) * EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600)::numeric) AS \"Projeção no fim do turno\",\n       round((t.meta_caixas_h * EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600)::numeric) AS \"Meta do turno\",\n       round(p.minutos::numeric) AS \"Minutos parado no turno\"\nFROM t, c, p"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4b5057",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% da meta até agora"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#c4162a",
+                      "value": null
+                    },
+                    {
+                      "color": "#e0a800",
+                      "value": 90
+                    },
+                    {
+                      "color": "#4b5057",
+                      "value": 100
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Duração real.*|Horas"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "8": {
+                        "color": "#4b5057",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0,
+                      "to": 7.99,
+                      "result": {
+                        "color": "#e0a800",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 8.01,
+                      "to": 24,
+                      "result": {
+                        "color": "#e0a800",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 20
+        },
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/"
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Alarmes ativos",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (SELECT * FROM site_config WHERE site = '$site')\nSELECT 'Sorter parado' AS \"Alarme\",\n       causa || ' há ' || round(EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - inicio)) / 60) || ' min' AS \"Detalhe\",\n       to_char(inicio AT TIME ZONE s.tz, 'DD/MM HH24:MI') AS \"Desde (local)\"\nFROM parada, s WHERE parada.site = s.site AND inicio <= $__timeTo()::timestamptz - interval '2 minutes' AND fim > $__timeTo()::timestamptz\n  AND causa <> 'Parada planejada'\nUNION ALL\nSELECT 'No-read acima de 1 %', round((100.0 * sum(no_read) / nullif(sum(lidas + no_read), 0))::numeric, 2) || ' % na última hora',\n       to_char(($__timeTo()::timestamptz - interval '1 hour') AT TIME ZONE max(s.tz), 'DD/MM HH24:MI')\nFROM contagem, s WHERE contagem.site = s.site AND ts >= $__timeTo()::timestamptz - interval '1 hour' AND ts < $__timeTo()::timestamptz\nHAVING 100.0 * sum(no_read) / nullif(sum(lidas + no_read), 0) > 1\nUNION ALL\nSELECT 'Dado atrasado', 'último dado há ' || round(EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - max(ts))) / 60) || ' min',\n       to_char(max(ts) AT TIME ZONE max(s.tz), 'DD/MM HH24:MI')\nFROM contagem, s WHERE contagem.site = s.site AND ts <= $__timeTo()::timestamptz\nHAVING max(ts) < $__timeTo()::timestamptz - interval '3 minutes'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nenhum alarme ativo",
+          "custom": {
+            "minWidth": 45
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alarme"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c4162a"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 9,
+        "h": 5
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Paradas do turno por causa (minutos)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH t AS (SELECT * FROM turno WHERE site = '$site' AND inicio_utc <= $__timeTo()::timestamptz AND fim_utc > $__timeTo()::timestamptz)\nSELECT causa AS \"Causa\",\n       round((sum(EXTRACT(EPOCH FROM (least(fim, $__timeTo()::timestamptz) - greatest(inicio, t.inicio_utc)))) / 60)::numeric, 1) AS \"Minutos perdidos\",\n       count(*) AS \"Ocorrências\"\nFROM parada, t WHERE parada.site = t.site AND fim > t.inicio_utc AND inicio < $__timeTo()::timestamptz\nGROUP BY causa ORDER BY 2 DESC"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Ocorrências": true
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sem paradas no turno",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#e0a800"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "Causa",
+        "showValue": "always"
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 9,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Paradas do turno",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH t AS (SELECT * FROM turno WHERE site = '$site' AND inicio_utc <= $__timeTo()::timestamptz AND fim_utc > $__timeTo()::timestamptz)\nSELECT to_char(inicio AT TIME ZONE t.tz, 'DD/MM HH24:MI') AS \"Início (local)\",\n       CASE WHEN fim > $__timeTo()::timestamptz THEN 'em andamento' ELSE to_char(fim AT TIME ZONE t.tz, 'HH24:MI') END AS \"Fim (local)\",\n       round((EXTRACT(EPOCH FROM (least(fim, $__timeTo()::timestamptz) - inicio)) / 60)::numeric) AS \"Minutos\",\n       causa AS \"Causa\"\nFROM parada, t WHERE parada.site = t.site AND fim > t.inicio_utc AND inicio < $__timeTo()::timestamptz\nORDER BY inicio DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sem paradas no turno",
+          "custom": {
+            "minWidth": 45
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Início (local)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 98
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fim (local)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Minutos"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 76
+              }
+            ]
+          }
+        ]
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 15,
+        "y": 6,
+        "w": 9,
+        "h": 5
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Caixas por hora contra a meta, últimas 24 horas completas",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('hour', ts) AS time, sum(lidas + no_read) AS \"Caixas por hora\", max(s.meta_caixas_h) AS \"Meta por hora\"\nFROM contagem JOIN site_config s USING (site)\nWHERE site = '$site' AND ts >= date_trunc('hour', $__timeTo()::timestamptz) - interval '24 hours' AND ts < date_trunc('hour', $__timeTo()::timestamptz)\nGROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Meta por hora"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d8d9da"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 14,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "No-read e desvio não executado (%), a cada 15 min",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('hour', ts) + floor(EXTRACT(MINUTE FROM ts) / 15) * interval '15 minutes' AS time,\n       round((100.0 * sum(no_read) / nullif(sum(lidas + no_read), 0))::numeric, 2) AS \"No-read %\",\n       round((100.0 * sum(desvio_falho) / nullif(sum(lidas + no_read), 0))::numeric, 2) AS \"Desvio não executado %\"\nFROM contagem WHERE site = '$site' AND ts >= $__timeTo()::timestamptz - interval '24 hours' AND ts < $__timeTo()::timestamptz\nGROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#f2cc0c33",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 14,
+        "y": 11,
+        "w": 10,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Últimos turnos, 7 dias",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH t AS (SELECT * FROM turno WHERE site = '$site' AND fim_utc <= $__timeTo()::timestamptz AND inicio_utc >= $__timeTo()::timestamptz - interval '7 days'),\nc AS (SELECT t.inicio_utc, sum(lidas + no_read) AS caixas FROM t JOIN contagem k ON k.site = t.site AND k.ts >= t.inicio_utc AND k.ts < t.fim_utc GROUP BY 1),\np AS (SELECT t.inicio_utc, sum(EXTRACT(EPOCH FROM (least(fim, t.fim_utc) - greatest(inicio, t.inicio_utc)))) / 60 AS minutos,\n             (array_agg(causa ORDER BY (least(fim, t.fim_utc) - greatest(inicio, t.inicio_utc)) DESC))[1] AS principal\n      FROM t JOIN parada x ON x.site = t.site AND x.fim > t.inicio_utc AND x.inicio < t.fim_utc GROUP BY 1)\nSELECT to_char(t.dia_local, 'DD/MM') AS \"Dia\", t.turno AS \"Turno\",\n       round((EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600)::numeric, 1) AS \"Horas\",\n       c.caixas AS \"Caixas\", round((t.meta_caixas_h * EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600)::numeric) AS \"Meta\",\n       round((100.0 * c.caixas / (t.meta_caixas_h * EXTRACT(EPOCH FROM (t.fim_utc - t.inicio_utc)) / 3600))::numeric) AS \"% da meta\",\n       round(coalesce(p.minutos, 0)::numeric) AS \"Min parado\", coalesce(p.principal, '') AS \"Maior causa\"\nFROM t JOIN c USING (inicio_utc) LEFT JOIN p USING (inicio_utc)\nORDER BY t.inicio_utc DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 45
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Maior causa"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dia"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Turno"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% da meta"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#c4162a",
+                      "value": null
+                    },
+                    {
+                      "color": "#e0a800",
+                      "value": 90
+                    },
+                    {
+                      "color": "#8e8e8e",
+                      "value": 100
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Horas"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "8": {
+                        "color": "#4b5057",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0,
+                      "to": 7.99,
+                      "result": {
+                        "color": "#e0a800",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 8.01,
+                      "to": 24,
+                      "result": {
+                        "color": "#e0a800",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 16,
+        "h": 9
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Saúde do dado",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "pg-telemetria"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH t AS (SELECT * FROM turno WHERE site = '$site' AND inicio_utc <= $__timeTo()::timestamptz AND fim_utc > $__timeTo()::timestamptz)\nSELECT to_char(max(ts) AT TIME ZONE max(t.tz), 'DD/MM HH24:MI') AS \"Último minuto recebido (local)\",\n       round((100.0 * count(*) FILTER (WHERE qualidade <> 'GOOD') / count(*))::numeric, 1) AS \"% incerto no turno\",\n       max(origem) AS \"Origem do carimbo de tempo\"\nFROM contagem, t WHERE contagem.site = t.site AND ts >= t.inicio_utc AND ts < $__timeTo()::timestamptz"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        },
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "uid": "pg-telemetria"
+      }
+    }
+  ]
+}

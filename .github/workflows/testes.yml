@@ -1,0 +1,39 @@
+name: testes
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_USER: grafana, POSTGRES_PASSWORD: so-para-o-teste, POSTGRES_DB: telemetria}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U grafana -d telemetria" --health-interval 3s --health-retries 20
+    env:
+      PG_DSN: postgresql://grafana:so-para-o-teste@localhost:5432/telemetria
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Cenário de 2 horas, com os 8 critérios
+        run: python run.py
+      - name: Carga do banco
+        run: python carregar_postgres.py "$PG_DSN" && python carregar_operacao.py "$PG_DSN"
+      - run: python -m pytest -q
+      - name: Painéis e template iguais ao que os geradores produzem
+        run: |
+          for g in grafana/gerar_*.py zabbix/gerar_template.py; do python "$g"; done
+          git diff --exit-code -- grafana/dashboards zabbix ALARMES.md
+      - name: Compose válido
+        run: docker compose config --quiet

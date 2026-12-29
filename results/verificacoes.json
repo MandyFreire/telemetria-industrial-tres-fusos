@@ -1,0 +1,63 @@
+[
+  {
+    "id": "C1",
+    "criterio": "As três paradas do incidente comum (WMS fora às 01:30:00 UTC) aparecem no dado normalizado a no máximo 30 s de 01:30:00 UTC",
+    "passou": true,
+    "medido": {
+      "sao-paulo": "01:30:00 UTC, 0 s",
+      "irlanda": "01:30:00 UTC, 0 s",
+      "mexico": "01:30:00 UTC, 0 s"
+    }
+  },
+  {
+    "id": "C2",
+    "criterio": "Irlanda, todas as mensagens da hora repetida (saída do horário de verão) ficam no instante UTC certo, erro zero",
+    "passou": true,
+    "medido": "0 no instante errado. Sem o resolvedor, 720 mensagens cairiam 1 h antes. 1 marcadas UNCERTAIN"
+  },
+  {
+    "id": "C3",
+    "criterio": "São Paulo, o carimbo de parada feito pelo relógio adiantado do CLP fica a no máximo 2 s da hora certa depois da correção",
+    "passou": true,
+    "medido": "relógio do CLP 7 min adiantado, erro depois da correção 0 s"
+  },
+  {
+    "id": "C4",
+    "criterio": "México, o lote reenviado em duplicidade não gera nenhuma amostra repetida",
+    "passou": true,
+    "medido": "30 linhas repetidas do lote reenviado descartadas, 240 amostras únicas de estado"
+  },
+  {
+    "id": "C5",
+    "criterio": "Irlanda, nenhuma mensagem perdida durante os 25 min de link fora, e a série final fica em ordem de tempo da origem",
+    "passou": true,
+    "medido": "1440 enviadas, 1440 recebidas, maior fila na borda 301 mensagens, série em ordem True"
+  },
+  {
+    "id": "C6",
+    "criterio": "Velocidade nominal dos três sorters em m/s a no máximo 1 % do valor real, apesar de m/s, pés por minuto e metros por minuto",
+    "passou": true,
+    "medido": {
+      "sao-paulo": "2.000 m/s, erro 0.00 %",
+      "irlanda": "1.800 m/s, erro 0.00 %",
+      "mexico": "2.200 m/s, erro 0.00 %"
+    }
+  },
+  {
+    "id": "C7",
+    "criterio": "OPC UA, o SourceTimestamp lido por um cliente é igual ao instante UTC da última amostra normalizada",
+    "passou": true,
+    "medido": "9 variáveis conferidas, maior diferença 0 s"
+  },
+  {
+    "id": "C8",
+    "criterio": "Sem normalização, usando a hora local de cada site, as três paradas aparecem espalhadas por mais de 5 horas",
+    "passou": true,
+    "medido": {
+      "sao-paulo": "30/10 22:37:00 hora local",
+      "irlanda": "31/10 01:30:00 hora local",
+      "mexico": "30/10 19:30:00 hora local",
+      "espalhamento": "6.0 h"
+    }
+  }
+]

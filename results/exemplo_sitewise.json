@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "entryId": "e0",
+      "propertyAlias": "/sao-paulo/sorter01/estado",
+      "propertyValues": [
+        {
+          "value": {
+            "doubleValue": 1.0
+          },
+          "timestamp": {
+            "timeInSeconds": 1824942600,
+            "offsetInNanos": 0
+          },
+          "quality": "GOOD"
+        }
+      ]
+    },
+    {
+      "entryId": "e1",
+      "propertyAlias": "/irlanda/sorter01/estado",
+      "propertyValues": [
+        {
+          "value": {
+            "doubleValue": 1.0
+          },
+          "timestamp": {
+            "timeInSeconds": 1824942600,
+            "offsetInNanos": 0
+          },
+          "quality": "UNCERTAIN"
+        }
+      ]
+    },
+    {
+      "entryId": "e2",
+      "propertyAlias": "/mexico/sorter01/estado",
+      "propertyValues": [
+        {
+          "value": {
+            "doubleValue": 1.0
+          },
+          "timestamp": {
+            "timeInSeconds": 1824942600,
+            "offsetInNanos": 0
+          },
+          "quality": "UNCERTAIN"
+        }
+      ]
+    }
+  ]
+}

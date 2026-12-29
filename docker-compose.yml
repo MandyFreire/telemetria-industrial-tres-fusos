@@ -1,0 +1,109 @@
+# Projeto didático. Sobe tudo: banco da telemetria, carga dos cenários, simulador ao vivo, sonda,
+# Zabbix (servidor, web e agent 2) e Grafana com os painéis e o plugin do Zabbix.
+#
+#   python run.py            (gera results/normalizado.csv)
+#   docker compose up -d
+#   python zabbix/configurar.py http://localhost:8081 Admin zabbix
+#   python zabbix/notificar.py http://localhost:8081 Admin zabbix     (avisos por e-mail, opções em .env.example)
+#
+# E-mails de teste em http://localhost:8025. Grafana em http://localhost:3000, Zabbix em http://localhost:8081 (usuário Admin, senha zabbix, troque).
+x-python: &python
+  image: python:3.12-slim
+  working_dir: /app
+  volumes: [".:/app:ro", "dados:/dados"]
+  environment: &env
+    PG_DSN: postgresql://grafana:${POSTGRES_PASSWORD:-troque-esta-senha}@postgres:5432/telemetria
+    PASTA_FTP: /dados/ftp
+    ESTADO: /dados/estado_borda.json
+    PIP_ROOT_USER_ACTION: ignore
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: grafana
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+      POSTGRES_DB: telemetria
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grafana -d telemetria"]
+      interval: 3s
+      retries: 20
+
+  carga:
+    <<: *python
+    depends_on: {postgres: {condition: service_healthy}}
+    command: sh -c "pip install -q -r requirements.txt && python carregar_postgres.py \"$$PG_DSN\" && python carregar_operacao.py \"$$PG_DSN\""
+
+  simulador:
+    <<: *python
+    depends_on: {carga: {condition: service_completed_successfully}}
+    command: sh -c "pip install -q -r requirements.txt && python -m telemetria.ao_vivo"
+    restart: unless-stopped
+
+  sonda:
+    <<: *python
+    depends_on: {simulador: {condition: service_started}}
+    command: sh -c "pip install -q -r requirements.txt && python -m telemetria.sonda"
+    restart: unless-stopped
+
+  zabbix-db:
+    image: postgres:16
+    environment: {POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:-troque-esta-senha}", POSTGRES_DB: zabbix}
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    depends_on: [zabbix-db]
+    environment: {DB_SERVER_HOST: zabbix-db, POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:-troque-esta-senha}", POSTGRES_DB: zabbix}
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    depends_on: [zabbix-server]
+    ports: ["127.0.0.1:8081:8080"]
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:-troque-esta-senha}"
+      POSTGRES_DB: zabbix
+      PHP_TZ: UTC
+
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-7.0-latest
+    depends_on: [zabbix-server, simulador]
+    environment:
+      ZBX_HOSTNAME: sorter-tres-fusos
+      ZBX_SERVER_HOST: zabbix-server
+
+  # caixa de e-mail de teste: recebe tudo e não manda nada para fora. Com um servidor de verdade no .env, fica sem uso
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8025:8025"]
+
+  grafana:
+    image: grafana/grafana-oss:11.6.0
+    depends_on:
+      carga: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+      ZABBIX_USUARIO: Admin
+      ZABBIX_SENHA: ${ZABBIX_WEB_PASSWORD:-zabbix}
+      ALERTA_SUPERVISOR: ${ALERTA_SUPERVISOR:-supervisor@exemplo.invalid}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: ${SMTP_HOST:-mailpit}:${SMTP_PORTA:-1025}
+      GF_SMTP_USER: ${SMTP_USUARIO:-}
+      GF_SMTP_PASSWORD: ${SMTP_SENHA:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_DE:-telemetria@exemplo.invalid}
+      GF_SMTP_FROM_NAME: Telemetria em três fusos
+      GF_INSTALL_PLUGINS: alexanderzobnin-zabbix-app
+      GF_USERS_DEFAULT_THEME: dark
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/visao-geral.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  dados:

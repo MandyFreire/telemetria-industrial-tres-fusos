@@ -1,0 +1,707 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: cec60451c4f24460a7b3d062f91d8e05
+    name: Templates/OT
+  templates:
+  - uuid: bc9a06d4647e4423b951f39bffc03abe
+    template: Telemetria tres fusos
+    name: Telemetria tres fusos
+    description: 'Projeto didático. Vigia a camada que traz os dados dos três sites: sonda, CLP por Modbus, broker MQTT, borda e FTP.'
+    vendor:
+      name: Amanda Freire
+      version: 7.0-1
+    groups:
+    - name: Templates/OT
+    items:
+    - uuid: f2d95bc0b7a64c9882c1f2eb2f905233
+      name: Sonda de saúde da telemetria
+      type: HTTP_AGENT
+      key: tres_fusos.sonda
+      delay: 30s
+      history: 1d
+      value_type: TEXT
+      trends: '0'
+      url: '{$SONDA.URL}'
+      timeout: 5s
+      tags:
+      - tag: component
+        value: sonda
+      description: Resposta em JSON de /saude. Os itens dependentes saem dela, numa leitura só.
+      triggers:
+      - uuid: 7e2cfaa7754a4be2bc9e463182601ebd
+        expression: nodata(/Telemetria tres fusos/tres_fusos.sonda,3m)=1
+        name: Sonda de saúde sem resposta
+        priority: HIGH
+        description: 'O Zabbix não lê a sonda há 3 min. Atraso, dado congelado, link, fila e arquivos ficam sem vigilância. Causa provável: A sonda ou o PostgreSQL parou. O que fazer: Abra /saude no navegador.
+          Veja docker compose ps sonda postgres e reinicie o que estiver parado. Prazo: 15 min.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#sonda-de-saúde-sem-resposta
+        tags:
+        - tag: scope
+          value: availability
+        opdata: Sem leitura
+    - uuid: 163b28b844864d54a842b3fce9e102ce
+      name: São Paulo, atraso do último dado
+      type: DEPENDENT
+      key: tres_fusos.atraso[sao-paulo]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['sao-paulo'].atraso_s
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: sao-paulo
+      units: s
+      triggers:
+      - uuid: 7196ca0d6a4943c1b5d9a10f34067335
+        expression: min(/Telemetria tres fusos/tres_fusos.atraso[sao-paulo],2m)>{$ATRASO.MAX}
+        name: São Paulo, dado atrasado há mais de {$ATRASO.MAX} s
+        priority: WARNING
+        description: 'O painel do supervisor está mostrando dado velho deste site. Causa provável: O gateway deste site parou. As outras causas têm alarme próprio e seguram este. O que fazer: Veja o log
+          do gateway e se ele consegue gravar no PostgreSQL. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-atrasado
+        tags:
+        - tag: scope
+          value: performance
+        opdata: 'Atraso: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: São Paulo, CLP sem resposta por Modbus
+          expression: nodata(/Telemetria tres fusos/modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16],2m)=1
+    - uuid: f87301d232ad4ae99fdd847619cfd8cb
+      name: Irlanda, atraso do último dado
+      type: DEPENDENT
+      key: tres_fusos.atraso[irlanda]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['irlanda'].atraso_s
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: irlanda
+      units: s
+      triggers:
+      - uuid: 8b131be946dd4fac86c277d84ab2b53e
+        expression: min(/Telemetria tres fusos/tres_fusos.atraso[irlanda],2m)>{$ATRASO.MAX}
+        name: Irlanda, dado atrasado há mais de {$ATRASO.MAX} s
+        priority: WARNING
+        description: 'O painel do supervisor está mostrando dado velho deste site. Causa provável: O gateway deste site parou. As outras causas têm alarme próprio e seguram este. O que fazer: Veja o log
+          do gateway e se ele consegue gravar no PostgreSQL. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-atrasado
+        tags:
+        - tag: scope
+          value: performance
+        opdata: 'Atraso: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: Irlanda, link da borda fora do ar
+          expression: max(/Telemetria tres fusos/tres_fusos.ie.link,1m)=0
+        - name: Irlanda, nenhuma mensagem no broker há 2 min
+          expression: nodata(/Telemetria tres fusos/mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"],2m)=1
+    - uuid: b3f6acd6e5b448718d00ab54a778227e
+      name: México, atraso do último dado
+      type: DEPENDENT
+      key: tres_fusos.atraso[mexico]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['mexico'].atraso_s
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: mexico
+      units: s
+      triggers:
+      - uuid: dec581fa597e44b3a11225c7ce55009e
+        expression: min(/Telemetria tres fusos/tres_fusos.atraso[mexico],2m)>{$ATRASO.MAX}
+        name: México, dado atrasado há mais de {$ATRASO.MAX} s
+        priority: WARNING
+        description: 'O painel do supervisor está mostrando dado velho deste site. Causa provável: O gateway deste site parou. As outras causas têm alarme próprio e seguram este. O que fazer: Veja o log
+          do gateway e se ele consegue gravar no PostgreSQL. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-atrasado
+        tags:
+        - tag: scope
+          value: performance
+        opdata: 'Atraso: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: México, nenhum arquivo novo há mais de {$FTP.IDADE.MAX} s
+          expression: last(/Telemetria tres fusos/tres_fusos.mx.ftp_idade)>{$FTP.IDADE.MAX}
+    - uuid: 31fefbdb56224c03919518c8e997f358
+      name: São Paulo, dado congelado (1 congelado, 0 normal)
+      type: DEPENDENT
+      key: tres_fusos.congelado[sao-paulo]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['sao-paulo'].congelado
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: sao-paulo
+      valuemap:
+        name: Dado congelado
+      triggers:
+      - uuid: ac11e3f2a3e440e6b8d03f0ae983da7b
+        expression: last(/Telemetria tres fusos/tres_fusos.congelado[sao-paulo])=1
+        name: São Paulo, dado congelado, chega com hora nova mas o valor não muda
+        priority: AVERAGE
+        description: 'O estado diz rodando, mas o contador de caixas não anda há 10 min. O atraso fica normal. Causa provável: O CLP parou e o gateway repete o último valor. O que fazer: Compare o contador
+          na tela do equipamento com o do painel. Avise o supervisor de que o número não vale e reinicie o CLP ou o gateway. Prazo: 1 h.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-congelado
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: c93b657a776344a2816fd7c84897e639
+      name: Irlanda, dado congelado (1 congelado, 0 normal)
+      type: DEPENDENT
+      key: tres_fusos.congelado[irlanda]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['irlanda'].congelado
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: irlanda
+      valuemap:
+        name: Dado congelado
+      triggers:
+      - uuid: 17ff23c395c0417585d511e3de8d0c99
+        expression: last(/Telemetria tres fusos/tres_fusos.congelado[irlanda])=1
+        name: Irlanda, dado congelado, chega com hora nova mas o valor não muda
+        priority: AVERAGE
+        description: 'O estado diz rodando, mas o contador de caixas não anda há 10 min. O atraso fica normal. Causa provável: O CLP parou e o gateway repete o último valor. O que fazer: Compare o contador
+          na tela do equipamento com o do painel. Avise o supervisor de que o número não vale e reinicie o CLP ou o gateway. Prazo: 1 h.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-congelado
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 427fe41299124565ba1116933a9ace04
+      name: México, dado congelado (1 congelado, 0 normal)
+      type: DEPENDENT
+      key: tres_fusos.congelado[mexico]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sites['mexico'].congelado
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: mexico
+      valuemap:
+        name: Dado congelado
+      triggers:
+      - uuid: e89a44143ee244df83a0e6871966819c
+        expression: last(/Telemetria tres fusos/tres_fusos.congelado[mexico])=1
+        name: México, dado congelado, chega com hora nova mas o valor não muda
+        priority: AVERAGE
+        description: 'O estado diz rodando, mas o contador de caixas não anda há 10 min. O atraso fica normal. Causa provável: O CLP parou e o gateway repete o último valor. O que fazer: Compare o contador
+          na tela do equipamento com o do painel. Avise o supervisor de que o número não vale e reinicie o CLP ou o gateway. Prazo: 1 h.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#dado-congelado
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 353cb7b36add4dafa5745844671b1a4a
+      name: Irlanda, link da borda (1 ok, 0 fora)
+      type: DEPENDENT
+      key: tres_fusos.ie.link
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.irlanda.link_ok
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: borda
+      - tag: site
+        value: irlanda
+      valuemap:
+        name: Link
+      triggers:
+      - uuid: 832e0e2ea23a4e418ca61966076fdc69
+        expression: max(/Telemetria tres fusos/tres_fusos.ie.link,1m)=0
+        name: Irlanda, link da borda fora do ar
+        priority: WARNING
+        description: 'A borda da Irlanda perdeu o link e está guardando as mensagens. Elas chegam quando o link voltar. Causa provável: Falha da operadora ou do roteador. O que fazer: Acompanhe a fila.
+          Se o link não voltar em 30 min, acione a operadora. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#link-da-borda-fora-do-ar
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1d3afaba15ba4fcb97faabc09036ba3c
+      name: Irlanda, mensagens guardadas na borda
+      type: DEPENDENT
+      key: tres_fusos.ie.fila
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.irlanda.fila
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: borda
+      - tag: site
+        value: irlanda
+      triggers:
+      - uuid: 8e097ccd47de4d979876c8616debebe9
+        expression: last(/Telemetria tres fusos/tres_fusos.ie.fila)>{$FILA.MAX}
+        name: Irlanda, fila da borda acima de {$FILA.MAX}
+        priority: WARNING
+        description: 'Há mensagens demais guardadas na borda. Se ela reiniciar, podem se perder. Causa provável: O link está fora há muito tempo, ou voltou e o reenvio não anda. O que fazer: Não reinicie
+          a borda. Resolva o link primeiro. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#fila-da-borda-alta
+        tags:
+        - tag: scope
+          value: capacity
+        opdata: 'Na fila: {ITEM.LASTVALUE1}'
+    - uuid: 39db67b8289c4fc8a41863c6ef45ce89
+      name: México, idade do último arquivo CSV
+      type: DEPENDENT
+      key: tres_fusos.mx.ftp_idade
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mexico.ftp_idade_s
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: ftp
+      - tag: site
+        value: mexico
+      units: s
+      triggers:
+      - uuid: a3a92d8702fd444f83f0b010c27b50dd
+        expression: last(/Telemetria tres fusos/tres_fusos.mx.ftp_idade)>{$FTP.IDADE.MAX}
+        name: México, nenhum arquivo novo há mais de {$FTP.IDADE.MAX} s
+        priority: WARNING
+        description: 'O script do México parou de entregar arquivos na pasta de FTP. Causa provável: Script parado, disco cheio ou senha do FTP vencida. O que fazer: Veja o agendamento do script e o espaço
+          em disco. O arquivo atrasado entra sozinho quando ele voltar. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#nenhum-arquivo-novo-do-méxico
+        tags:
+        - tag: scope
+          value: availability
+        opdata: Último arquivo há {ITEM.LASTVALUE1}
+    - uuid: e2d6e4c0f0914fda84a18a72f8fdf7d1
+      name: São Paulo, velocidade gravada pelo gateway
+      type: DEPENDENT
+      key: tres_fusos.sp.vel_gateway
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sao_paulo.velocidade_gateway
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: gateway
+      - tag: site
+        value: sao-paulo
+      units: m/s
+    - uuid: ad11233e24ea4df790e437a92720679f
+      name: São Paulo, registradores 0 e 1 do CLP (Modbus direto)
+      type: ZABBIX_ACTIVE
+      key: modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16]
+      delay: 30s
+      history: 1d
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: clp
+      - tag: site
+        value: sao-paulo
+      description: 'Leitura independente do gateway: o agent 2 fala com o CLP sem passar por ele.'
+      triggers:
+      - uuid: 33c66201f75e4cdb99a7c6abbee78d7b
+        expression: nodata(/Telemetria tres fusos/modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16],2m)=1
+        name: São Paulo, CLP sem resposta por Modbus
+        priority: WARNING
+        description: 'O Zabbix não lê o CLP de São Paulo há 2 min. Causa provável: CLP desligado, rede interrompida ou porta 502 bloqueada. O que fazer: Teste a rede até o CLP e veja se ele está ligado.
+          Se só o Zabbix falha e o painel anda, o problema é o caminho do Zabbix. Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#clp-sem-resposta-por-modbus
+        tags:
+        - tag: scope
+          value: availability
+        opdata: Sem leitura
+    - uuid: ceec9fba6d4c4e029744d753dbdccad3
+      name: São Paulo, velocidade lida direto no CLP
+      type: DEPENDENT
+      key: tres_fusos.sp.vel_clp
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - '// Pré-processamento JavaScript do Zabbix. Recebe a resposta do modbus.get com dois registradores uint16,
+
+          // na ordem em que o CLP de São Paulo grava: palavra baixa primeiro. Monta o float IEEE 754 de 32 bits.
+
+          // É a mesma "desinversão de palavras" que o gateway faz, feita de forma independente.
+
+          var r = JSON.parse(value);
+
+          var bits = r[1] * 65536 + r[0];
+
+          var sinal = bits >= 2147483648 ? -1 : 1;
+
+          var expoente = Math.floor(bits / 8388608) % 256;
+
+          var fracao = bits % 8388608;
+
+          if (expoente === 0) return sinal * fracao * Math.pow(2, -149);
+
+          if (expoente === 255) return fracao ? NaN : sinal * Infinity;
+
+          return sinal * (1 + fracao / 8388608) * Math.pow(2, expoente - 127);
+
+          '
+      master_item:
+        key: modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16]
+      tags:
+      - tag: component
+        value: clp
+      - tag: site
+        value: sao-paulo
+      units: m/s
+    - uuid: 805526e689794387a80cd944f21c695b
+      name: Irlanda, mensagens do sorter no broker (MQTT)
+      type: ZABBIX_ACTIVE
+      key: mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"]
+      delay: 1m
+      history: 1d
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: broker
+      - tag: site
+        value: irlanda
+      triggers:
+      - uuid: 4e31417cef004aba883d011667aa8046
+        expression: nodata(/Telemetria tres fusos/mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"],2m)=1
+        name: Irlanda, nenhuma mensagem no broker há 2 min
+        priority: WARNING
+        description: 'O broker da Irlanda não recebe nada há 2 min, com o link no ar. Causa provável: O Node-RED da borda ou o broker parou. O que fazer: Veja se o broker responde e depois o fluxo do Node-RED.
+          Prazo: até o fim do turno.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#nenhuma-mensagem-no-broker
+        tags:
+        - tag: scope
+          value: availability
+        opdata: Sem leitura
+        dependencies:
+        - name: Irlanda, link da borda fora do ar
+          expression: max(/Telemetria tres fusos/tres_fusos.ie.link,1m)=0
+    - uuid: b74cd540550a48f0aba2d81bcdd83d44
+      name: Irlanda, número de sequência da última mensagem
+      type: DEPENDENT
+      key: tres_fusos.ie.seq
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.seq
+      master_item:
+        key: mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"]
+      tags:
+      - tag: component
+        value: broker
+      - tag: site
+        value: irlanda
+    tags:
+    - tag: class
+      value: ot
+    - tag: target
+      value: telemetria-tres-fusos
+    macros:
+    - macro: '{$SONDA.URL}'
+      value: http://sonda:8088/saude
+      description: Endpoint da sonda de saúde
+    - macro: '{$CLP.SP.ENDERECO}'
+      value: simulador:5020
+      description: CLP de São Paulo, host:porta Modbus TCP
+    - macro: '{$BROKER.IE}'
+      value: simulador:1883
+      description: Broker MQTT da Irlanda, host:porta
+    - macro: '{$ATRASO.MAX}'
+      value: '180'
+      description: Atraso máximo do dado, em segundos
+    - macro: '{$FILA.MAX}'
+      value: '100'
+      description: Mensagens guardadas na borda antes de alarmar
+    - macro: '{$FTP.IDADE.MAX}'
+      value: '180'
+      description: Idade máxima do último arquivo do México, em segundos
+    - macro: '{$DIVERGENCIA.MAX}'
+      value: '0.1'
+      description: Diferença máxima de velocidade entre CLP e gateway, em m/s
+    dashboards:
+    - uuid: 6a24ce66b0314b83be407687d1f00d98
+      name: Saúde da telemetria
+      pages:
+      - widgets:
+        - type: item
+          name: São Paulo, dado congelado
+          x: '0'
+          y: '0'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.congelado[sao-paulo]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: item
+          name: Irlanda, dado congelado
+          x: '24'
+          y: '0'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.congelado[irlanda]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: item
+          name: México, dado congelado
+          x: '48'
+          y: '0'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.congelado[mexico]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: item
+          name: São Paulo, atraso
+          x: '0'
+          y: '2'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.atraso[sao-paulo]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: item
+          name: Irlanda, atraso
+          x: '24'
+          y: '2'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.atraso[irlanda]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: item
+          name: México, atraso
+          x: '48'
+          y: '2'
+          width: '24'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: Telemetria tres fusos
+              key: tres_fusos.atraso[mexico]
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+        - type: graph
+          name: Atraso do último dado por site
+          x: '0'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: Telemetria tres fusos
+              name: Atraso do último dado por site
+          - type: STRING
+            name: reference
+            value: AAAAA
+        - type: graph
+          name: São Paulo, velocidade no CLP e no gateway
+          x: '36'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: Telemetria tres fusos
+              name: São Paulo, velocidade no CLP e no gateway
+          - type: STRING
+            name: reference
+            value: AAAAB
+    valuemaps:
+    - uuid: b02ac21320264a728258ecf6ff087903
+      name: Dado congelado
+      mappings:
+      - value: '0'
+        newvalue: Normal
+      - value: '1'
+        newvalue: Congelado
+    - uuid: febe89dbcb1f48899d346e0fd115fa9c
+      name: Link
+      mappings:
+      - value: '0'
+        newvalue: Fora
+      - value: '1'
+        newvalue: No ar
+  graphs:
+  - uuid: 3512eddaca9e4bbdbf358cafc5c9eb5e
+    name: Atraso do último dado por site
+    graph_items:
+    - sortorder: '0'
+      color: 5794F2
+      item:
+        host: Telemetria tres fusos
+        key: tres_fusos.atraso[sao-paulo]
+    - sortorder: '1'
+      color: B877D9
+      item:
+        host: Telemetria tres fusos
+        key: tres_fusos.atraso[irlanda]
+    - sortorder: '2'
+      color: 56A64B
+      item:
+        host: Telemetria tres fusos
+        key: tres_fusos.atraso[mexico]
+  - uuid: d571b8ad564d43c4a6438140bd8c7e93
+    name: São Paulo, velocidade no CLP e no gateway
+    graph_items:
+    - sortorder: '0'
+      color: 5794F2
+      item:
+        host: Telemetria tres fusos
+        key: tres_fusos.sp.vel_clp
+    - sortorder: '1'
+      color: B877D9
+      item:
+        host: Telemetria tres fusos
+        key: tres_fusos.sp.vel_gateway
+  triggers:
+  - uuid: 7322312f276f4600a59e5eb6d7ea34aa
+    expression: min(/Telemetria tres fusos/tres_fusos.sp.vel_clp,5m)-max(/Telemetria tres fusos/tres_fusos.sp.vel_gateway,5m)>{$DIVERGENCIA.MAX} or min(/Telemetria tres fusos/tres_fusos.sp.vel_gateway,5m)-max(/Telemetria
+      tres fusos/tres_fusos.sp.vel_clp,5m)>{$DIVERGENCIA.MAX}
+    name: São Paulo, gateway e CLP discordam da velocidade
+    priority: AVERAGE
+    description: 'A leitura direta do CLP e a do gateway ficaram diferentes por 5 min inteiros. Causa provável: Mapa de registradores ou ordem das palavras mudou, ou o CLP congelou para o gateway. O que
+      fazer: Confirme a velocidade no equipamento para saber qual lado está certo. Depois reveja a última mudança no CLP ou no gateway. Prazo: 1 h.'
+    manual_close: 'YES'
+    url_name: O que fazer
+    url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#gateway-e-clp-discordam-da-velocidade
+    tags:
+    - tag: scope
+      value: performance
+    opdata: CLP {ITEM.LASTVALUE1}, gateway {ITEM.LASTVALUE2}

@@ -1,0 +1,7 @@
+__pycache__/
+results/ftp_mexico/
+results/grafico.json
+.pytest_cache/
+results/ftp_ao_vivo/
+results/estado_borda.json
+.env

@@ -1,0 +1,500 @@
+{
+  "uid": "plantao",
+  "title": "Plantão, problemas do Zabbix",
+  "tags": [
+    "didatico",
+    "plantao",
+    "zabbix"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Visão geral",
+      "url": "/d/visao-geral",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Supervisor do turno",
+      "url": "/d/supervisor-turno",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Integração",
+      "url": "/d/tres-fusos",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "Plantão",
+      "url": "/d/plantao",
+      "icon": "dashboard",
+      "tags": [],
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tooltip": ""
+    }
+  ],
+  "panels": [
+    {
+      "type": "alexanderzobnin-zabbix-triggers-panel",
+      "title": "Problemas abertos agora",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-tres-fusos"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-tres-fusos"
+          },
+          "queryType": "5",
+          "showProblems": "problems",
+          "group": {
+            "filter": "Sorters"
+          },
+          "host": {
+            "filter": "/.*/"
+          },
+          "application": {
+            "filter": ""
+          },
+          "trigger": {
+            "filter": ""
+          },
+          "tags": {
+            "filter": ""
+          },
+          "proxy": {
+            "filter": ""
+          },
+          "options": {
+            "minSeverity": 0,
+            "sortProblems": "severity",
+            "acknowledged": 2,
+            "hostsInMaintenance": false,
+            "hostProxy": false,
+            "limit": 100,
+            "useTimeRange": false
+          }
+        }
+      ],
+      "options": {
+        "schemaVersion": 8,
+        "layout": "table",
+        "hostField": false,
+        "severityField": true,
+        "statusField": false,
+        "descriptionField": true,
+        "ageField": true,
+        "ackField": true,
+        "showTags": false,
+        "opdataField": false,
+        "sortProblems": "severity",
+        "pageSize": 10,
+        "fontSize": "110%",
+        "problemTimeline": true,
+        "customLastChangeFormat": true,
+        "lastChangeFormat": "DD/MM HH:mm:ss",
+        "resizedColumns": [],
+        "okEventColor": "#4b5057",
+        "ackEventColor": "#4b5057",
+        "triggerSeverity": [
+          {
+            "priority": 0,
+            "severity": "Não classificada",
+            "color": "#4b5057",
+            "show": true
+          },
+          {
+            "priority": 1,
+            "severity": "Informação",
+            "color": "#4b5057",
+            "show": true
+          },
+          {
+            "priority": 2,
+            "severity": "Aviso",
+            "color": "#a08a3c",
+            "show": true
+          },
+          {
+            "priority": 3,
+            "severity": "Média",
+            "color": "#e0a800",
+            "show": true
+          },
+          {
+            "priority": 4,
+            "severity": "Alta",
+            "color": "#c4162a",
+            "show": true
+          },
+          {
+            "priority": 5,
+            "severity": "Desastre",
+            "color": "#c4162a",
+            "show": true
+          }
+        ]
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 10
+      }
+    },
+    {
+      "type": "stat",
+      "title": "O dado está vivo?",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-tres-fusos"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-tres-fusos"
+          },
+          "queryType": "0",
+          "resultFormat": "time_series",
+          "group": {
+            "filter": "Sorters"
+          },
+          "host": {
+            "filter": "/.*/"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/, dado congelado/"
+          },
+          "functions": [],
+          "options": {
+            "showDisabledItems": false
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "(.*), dado congelado.*",
+            "renamePattern": "$1"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NORMAL",
+                  "color": "#4b5057",
+                  "index": 0
+                },
+                "1": {
+                  "text": "CONGELADO",
+                  "color": "#c4162a",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "SEM DADO",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4b5057",
+                "value": null
+              },
+              {
+                "color": "#c4162a",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Atraso do último dado",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-tres-fusos"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-tres-fusos"
+          },
+          "queryType": "0",
+          "resultFormat": "time_series",
+          "group": {
+            "filter": "Sorters"
+          },
+          "host": {
+            "filter": "/.*/"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/, atraso do último dado/"
+          },
+          "functions": [],
+          "options": {
+            "showDisabledItems": false
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "(.*), atraso.*",
+            "renamePattern": "$1"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "SEM DADO",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4b5057",
+                "value": null
+              },
+              {
+                "color": "#e0a800",
+                "value": 180
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "alexanderzobnin-zabbix-triggers-panel",
+      "title": "O que abriu e fechou no período",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-tres-fusos"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-tres-fusos"
+          },
+          "queryType": "5",
+          "showProblems": "history",
+          "group": {
+            "filter": "Sorters"
+          },
+          "host": {
+            "filter": "/.*/"
+          },
+          "application": {
+            "filter": ""
+          },
+          "trigger": {
+            "filter": ""
+          },
+          "tags": {
+            "filter": ""
+          },
+          "proxy": {
+            "filter": ""
+          },
+          "options": {
+            "minSeverity": 0,
+            "sortProblems": "lastchange",
+            "acknowledged": 2,
+            "hostsInMaintenance": false,
+            "hostProxy": false,
+            "limit": 100,
+            "useTimeRange": true
+          }
+        }
+      ],
+      "options": {
+        "schemaVersion": 8,
+        "layout": "table",
+        "hostField": false,
+        "severityField": true,
+        "statusField": true,
+        "descriptionField": true,
+        "ageField": true,
+        "ackField": true,
+        "showTags": false,
+        "opdataField": false,
+        "sortProblems": "lastchange",
+        "pageSize": 10,
+        "fontSize": "110%",
+        "problemTimeline": true,
+        "customLastChangeFormat": true,
+        "lastChangeFormat": "DD/MM HH:mm:ss",
+        "resizedColumns": [],
+        "okEventColor": "#4b5057",
+        "ackEventColor": "#4b5057",
+        "triggerSeverity": [
+          {
+            "priority": 0,
+            "severity": "Não classificada",
+            "color": "#4b5057",
+            "show": true
+          },
+          {
+            "priority": 1,
+            "severity": "Informação",
+            "color": "#4b5057",
+            "show": true
+          },
+          {
+            "priority": 2,
+            "severity": "Aviso",
+            "color": "#a08a3c",
+            "show": true
+          },
+          {
+            "priority": 3,
+            "severity": "Média",
+            "color": "#e0a800",
+            "show": true
+          },
+          {
+            "priority": 4,
+            "severity": "Alta",
+            "color": "#c4162a",
+            "show": true
+          },
+          {
+            "priority": 5,
+            "severity": "Desastre",
+            "color": "#c4162a",
+            "show": true
+          }
+        ]
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 11
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+# Avisos do supervisor por e-mail. O plantão de TI e OT é avisado pelo Zabbix (zabbix/notificar.py): cada público recebe só o seu.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: supervisor
+    receivers:
+      - uid: email-supervisor
+        type: email
+        settings:
+          addresses: ${ALERTA_SUPERVISOR}
+          subject: '{{ template "supervisor.assunto" . }}'
+          message: '{{ template "supervisor.texto" . }}'
+templates:
+  - orgId: 1
+    name: supervisor
+    template: |
+      {{ define "supervisor.assunto" }}{{ if eq .Status "firing" }}[Parado]{{ else }}[Voltou]{{ end }} Sorter, {{ .CommonLabels.site }}{{ end }}
+      {{ define "supervisor.texto" }}{{ range .Alerts }}{{ if eq .Status "firing" }}{{ .Annotations.summary }} Painel: {{ .DashboardURL }}{{ else }}O sorter voltou a rodar. A parada foi avisada em {{ .StartsAt.UTC.Format "02/01 15:04" }} UTC.{{ end }}
+      {{ end }}{{ end }}
+policies:
+  - orgId: 1
+    receiver: supervisor
+    group_by: [alertname, site]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
+groups:
+  - orgId: 1
+    name: operacao
+    folder: Didatico
+    interval: 30s
+    rules:
+      - uid: sorter-parado
+        title: Sorter parado há mais de 5 min
+        condition: C
+        for: 0s
+        noDataState: OK          # falta de dado é assunto do Zabbix, que avisa o plantão
+        execErrState: Error
+        labels: {publico: supervisor}
+        annotations:
+          summary: 'O sorter de {{ $labels.site }} está parado há {{ printf "%.0f" $values.B.Value }} minutos.'
+          __dashboardUid__: supervisor-turno
+          __panelId__: "3"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: pg-telemetria
+            model:
+              refId: A
+              format: table
+              rawQuery: true
+              # minutos entre a última amostra rodando e a última amostra, na última hora
+              rawSql: |
+                SELECT CASE site WHEN 'sao-paulo' THEN 'São Paulo' WHEN 'irlanda' THEN 'Irlanda' ELSE 'México' END AS site,
+                       (extract(epoch FROM max(ts) - coalesce(max(ts) FILTER (WHERE valor <> 0), min(ts))) / 60)::float8 AS minutos
+                FROM telemetria WHERE sinal = 'estado' AND ts > now() - interval '1 hour' AND ts <= now() GROUP BY site
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [5]}}]
