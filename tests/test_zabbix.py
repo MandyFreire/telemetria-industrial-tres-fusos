@@ -98,3 +98,9 @@ def test_mapas_graficos_e_painel_apontam_para_o_que_existe():
         for f in w["fields"]:
             assert f["type"] != "ITEM" or f["value"]["key"] in ITENS
             assert f["type"] != "GRAPH" or f["value"]["name"] in graficos
+
+
+def test_parada_sem_carimbo_le_o_campo_que_a_sonda_responde():
+    i = ITENS["tres_fusos.sp.parada_sem_carimbo"]
+    assert i["preprocessing"][0]["parameters"] == ["$.sao_paulo.parada_sem_carimbo"]
+    assert i["triggers"][0]["priority"] == "AVERAGE" and i["triggers"][0]["expression"].endswith("=1")

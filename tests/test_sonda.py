@@ -65,3 +65,43 @@ def test_sonda_acha_site_congelado_com_hora_nova():
         c.execute("DELETE FROM telemetria WHERE origem = 'teste'"); c.commit()
     assert m["sites"]["sao-paulo"]["atraso_s"] == 0           # o atraso diz que está tudo em dia
     assert {s: m["sites"][s]["congelado"] for s in ("sao-paulo", "irlanda", "mexico")} == {"sao-paulo": 1, "irlanda": 0, "mexico": 0}
+
+
+def test_parada_sem_carimbo_do_clp():
+    """Cada caso é uma lista de estados, um por 5 s até agora, e a posição do carimbo do CLP (None se ele não carimbou)."""
+    import psycopg
+    from telemetria.sonda import parada_sem_carimbo
+    agora = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
+    casos = [("rodando", [1] * 40, None, 0),
+             ("parada do programa", [1] * 20 + [0] * 20, 20, 0),
+             ("escrita pela rede", [1] * 20 + [0] * 20, None, 1),
+             ("carimbo velho, de outra parada", [1] * 5 + [0] * 5 + [1] * 10 + [0] * 20, 5, 1),
+             ("ataque curto, já desfeito", [1] * 20 + [0] * 5 + [1] * 15, None, 1),
+             ("ataque desfeito há mais de 10 min", [1] * 5 + [0] * 5 + [1] * 125, None, 0),
+             ("acabou de parar, carimbo ainda pode chegar", [1] * 38 + [0] * 2, None, 0),
+             ("já estava parado quando o histórico começa", [0] * 40, None, 0)]
+    with psycopg.connect(DSN) as c, c.cursor() as cur:         # nada disto é gravado: a transação é desfeita a cada caso
+        c.execute((Path(__file__).parent.parent / "sql" / "schema.sql").read_text()); c.commit()
+        for nome, estados, carimbo, esperado in casos:
+            cur.execute("DELETE FROM telemetria WHERE site = 'sao-paulo' AND ts <= %s", (agora,))
+            ts = [agora - timedelta(seconds=5 * (len(estados) - 1 - k)) for k in range(len(estados))]
+            linhas = [("estado", t, e) for t, e in zip(ts, estados)]
+            if carimbo is not None:
+                linhas.append(("ultima_parada", ts[carimbo], ts[carimbo].timestamp()))
+            for sinal, t, v in linhas:
+                cur.execute("INSERT INTO telemetria VALUES (%s,'sao-paulo',%s,%s,%s,'','GOOD','teste')", (f"sao-paulo/sorter01/{sinal}", sinal, t, v))
+            assert parada_sem_carimbo(cur, "sao-paulo", agora) == esperado, nome
+            c.rollback()
+
+
+def test_simulador_so_carimba_a_parada_do_programa():
+    from telemetria.ao_vivo import atualizar
+    from telemetria.planta import Sorter
+    s = Sorter("sao-paulo", velocidade=2.0)
+    atualizar(s, datetime(2026, 12, 26, 12, 5, tzinfo=timezone.utc), 5, parada_externa=True)
+    assert s.estado == 0 and s.ultima_parada is None
+    atualizar(s, datetime(2026, 12, 26, 12, 6, tzinfo=timezone.utc), 5)
+    assert s.estado == 1
+    programada = datetime(2026, 12, 26, 12, 10, tzinfo=timezone.utc)
+    atualizar(s, programada, 5)
+    assert s.estado == 0 and s.ultima_parada == programada

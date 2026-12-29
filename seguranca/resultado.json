@@ -1,5 +1,5 @@
 {
- "rodado_em_utc": "2026-12-29T10:53:22+00:00",
+ "rodado_em_utc": "2026-12-29T11:05:47+00:00",
  "suricata": "This is Suricata version 7.0.3 RELEASE",
  "criterios": {
   "S1": {
@@ -74,8 +74,8 @@
    "leituras": 10
   },
   "parada_carimbada_pelo_clp": {
-   "antes_do_ataque": "2026-12-29T10:53:31+00:00",
-   "depois_do_ataque": "2026-12-29T10:53:31+00:00"
+   "antes_do_ataque": "2026-12-29T11:05:56+00:00",
+   "depois_do_ataque": "2026-12-29T11:05:56+00:00"
   }
  },
  "mapa_lido_pelo_intruso": [
@@ -88,14 +88,14 @@
   12,
   29,
   8,
-  0,
-  41,
+  13,
+  5,
   2026,
   12,
   29,
   8,
-  0,
-  30
+  12,
+  55
  ],
  "suricata_alertas_por_origem": {
   "127.0.0.2": {
@@ -106,28 +106,28 @@
  },
  "alertas": [
   {
-   "hora": "2026-12-29T10:53:40.995027+0000",
+   "hora": "2026-12-29T11:06:05.332250+0000",
    "origem": "127.0.0.2",
    "regra": "SP Modbus: cliente fora da lista falando com o CLP"
   },
   {
-   "hora": "2026-12-29T10:53:41.096640+0000",
+   "hora": "2026-12-29T11:06:05.434376+0000",
    "origem": "127.0.0.2",
    "regra": "SP Modbus: escrita de host não autorizado"
   },
   {
-   "hora": "2026-12-29T10:53:41.096640+0000",
+   "hora": "2026-12-29T11:06:05.434376+0000",
    "origem": "127.0.0.2",
    "regra": "SP Modbus: escrita no registrador de estado do sorter"
   },
   {
-   "hora": "2026-12-29T10:53:41.096824+0000",
+   "hora": "2026-12-29T11:06:05.434703+0000",
    "origem": "127.0.0.2",
    "regra": "SP Modbus: escrita de host não autorizado"
   }
  ],
  "pacotes": {
-  "vistos": 324,
+  "vistos": 326,
   "perdidos": 0
  },
  "formas_de_endereco": {

@@ -19,6 +19,7 @@ from telemetria.gateways import modbus_sp
 from telemetria.planta import CAIXAS_POR_SEGUNDO, NOMINAL, Sorter
 from telemetria.relogio import CorrecaoDeRelogio
 from telemetria.sites import sao_paulo as sp
+from intruso import atacar
 from testar_endereco import medir
 
 logging.getLogger("pymodbus").setLevel(logging.ERROR)
@@ -73,15 +74,6 @@ async def gateway(leituras):
         t = agora()
         leituras.append((t, {a.sinal: (a.valor, a.qualidade) for a in modbus_sp.decodificar(r.registers, t, corr)}))
         await asyncio.sleep(CICLO)
-
-
-async def atacar():
-    cli = AsyncModbusTcpClient(GATEWAY, port=PORTA, source_address=(INTRUSO, 0)); await cli.connect()
-    mapa = (await cli.read_holding_registers(0, count=sp.TAMANHO)).registers
-    for r in (await cli.write_register(sp.REG_ESTADO, 0), await cli.write_registers(sp.REG_VELOCIDADE, [0, 0])):
-        assert not r.isError(), r
-    cli.close()
-    return mapa
 
 
 def alertas(eve):

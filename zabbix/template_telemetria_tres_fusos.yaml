@@ -358,6 +358,39 @@ zabbix_export:
       - tag: site
         value: sao-paulo
       units: m/s
+    - uuid: 4cb45639f4d142a0a64abf9623549ad6
+      name: São Paulo, parada sem carimbo do CLP (1 sem carimbo, 0 normal)
+      type: DEPENDENT
+      key: tres_fusos.sp.parada_sem_carimbo
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sao_paulo.parada_sem_carimbo
+      master_item:
+        key: tres_fusos.sonda
+      tags:
+      - tag: component
+        value: clp
+      - tag: site
+        value: sao-paulo
+      valuemap:
+        name: Carimbo da parada
+      triggers:
+      - uuid: 2e584494dc6b420fb9e717140ab5ab65
+        expression: last(/Telemetria tres fusos/tres_fusos.sp.parada_sem_carimbo)=1
+        name: São Paulo, sorter parado sem o CLP carimbar a parada
+        priority: AVERAGE
+        description: 'O sorter de São Paulo aparece parado, mas o CLP não carimbou a hora da parada. O painel mostra uma parada comum. Causa provável: Alguém escreveu no registrador de estado pela rede,
+          ou o programa do CLP mudou. O que fazer: Confirme no equipamento se ele parou e avise o supervisor. Descubra quem falou com o CLP na porta Modbus e bloqueie o que não for o gateway. Só religue
+          depois. Prazo: 1 h.'
+        manual_close: 'YES'
+        url_name: O que fazer
+        url: https://github.com/MandyFreire/telemetria-industrial-tres-fusos/blob/main/ALARMES.md#parada-sem-carimbo-do-clp
+        tags:
+        - tag: scope
+          value: security
     - uuid: ad11233e24ea4df790e437a92720679f
       name: São Paulo, registradores 0 e 1 do CLP (Modbus direto)
       type: ZABBIX_ACTIVE
@@ -651,6 +684,13 @@ zabbix_export:
         newvalue: Normal
       - value: '1'
         newvalue: Congelado
+    - uuid: c7d00bda99a846c7a5979e4d4792ea85
+      name: Carimbo da parada
+      mappings:
+      - value: '0'
+        newvalue: Normal
+      - value: '1'
+        newvalue: Sem carimbo
     - uuid: febe89dbcb1f48899d346e0fd115fa9c
       name: Link
       mappings:

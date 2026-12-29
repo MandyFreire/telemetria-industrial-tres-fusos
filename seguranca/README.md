@@ -27,7 +27,19 @@ Rodado em 29/12/2026 com o Suricata 7.0.3 do Ubuntu 24.04. Os critérios foram e
 | Escrita de host não autorizado | 2, uma por escrita |
 | Escrita no registrador de estado | 1 |
 
-**O dado tinha uma pista, e o projeto joga fora.** Numa parada de verdade o CLP carimba a hora em `ultima_parada`. O intruso não mexeu nesse registrador, então o estado foi a zero com o carimbo da parada anterior. O gateway lê esse valor, mas o modo ao vivo não grava, e nenhum painel ou alarme compara os dois.
+## A pista que virou alarme
+
+Numa parada de verdade o CLP carimba a hora em `ultima_parada`. O intruso não mexeu nesse registrador, então o estado foi a zero com o carimbo da parada anterior. Este teste mostrou que o dado para perceber já existia e ninguém olhava.
+
+Agora o gateway grava o carimbo, a sonda compara os dois e o Zabbix abre [Parada sem carimbo do CLP](../ALARMES.md#parada-sem-carimbo-do-clp). Num Zabbix 7.0 real, em 29/12/2026:
+
+| Hora (UTC) | O que aconteceu | Alarme |
+|---|---|---|
+| 11:08:01 | Parada normal, com carimbo, por 1 min | Não abriu |
+| 11:10:30 | O intruso zera o estado | Abriu às 11:11:00, com e-mail ao plantão |
+| 11:12:30 | O ataque é desfeito | Fechou às 11:22:30, depois dos 10 min de retenção |
+
+Com o modo ao vivo no ar, `docker compose exec simulador python seguranca/intruso.py` repete o ataque e `--desfazer` devolve o estado.
 
 ## O endereço da regra conta a partir de 1
 
@@ -61,5 +73,6 @@ O segundo script usa a [`captura.pcap`](captura.pcap), que também abre no Wires
 - As três regras foram escritas para esta rede e dependem da lista de endereços em [`suricata.yaml`](suricata.yaml). Não vêm prontas.
 - Um intruso que use o endereço do gateway escapa das regras 1 e 2. A regra 3 vale para qualquer origem, mas só foi testada com o intruso, e uma leitura feita desse endereço não dispara nada.
 - Tudo roda numa máquina só, com o intruso em outro endereço de loopback. Numa planta, o Suricata precisa receber o tráfego por uma porta espelhada do switch.
-- O CLP do teste lê o estado de volta do registrador, por isso a escrita para o sorter. O simulador do modo ao vivo reescreve os registradores a cada ciclo e apagaria o ataque. Num CLP real, depende do programa.
+- O CLP simulado obedece ao registrador de estado, por isso a escrita para o sorter. Num CLP real, depende do programa: muitos reescrevem o estado a cada varredura.
+- O alarme do carimbo não vê um intruso que escreva também uma hora de parada falsa. O Suricata vê.
 - O teste não faz parte da integração contínua, porque precisa de root e do Suricata instalado.

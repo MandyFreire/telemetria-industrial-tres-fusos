@@ -34,6 +34,7 @@ Com tudo no ar, abra o painel do [Plantão](http://localhost:3000/d/plantao) e a
 | Falha | Comando | O que abre | O que não pode abrir |
 |---|---|---|---|
 | O plantão fica cego | `docker compose stop sonda` | "Sonda de saúde sem resposta", alta, em cerca de 3 min | |
+| Alguém zera o estado do CLP de São Paulo pela rede | `docker compose exec simulador python seguranca/intruso.py` | "Sorter parado sem o CLP carimbar a parada", média, em menos de 1 min. O painel mostra só PARADO | O mesmo alarme na parada normal, dos minutos 10 a 12 |
 | Os três sites somem de uma vez | `docker compose stop simulador` | Em cerca de 3 min, uma causa por site: CLP sem resposta em São Paulo, broker sem mensagem na Irlanda e nenhum arquivo novo no México | "Dado atrasado", que é o sintoma. As causas seguram os três |
 
-Para voltar, `docker compose start sonda` ou `docker compose start simulador`. O alarme fecha sozinho e chega o e-mail de encerramento. Faça o teste do simulador fora dos minutos 50 a 53, quando o link da Irlanda também cai, e fora do começo das horas pares, quando o México já está sem entregar.
+Para voltar, `docker compose start sonda` ou `docker compose start simulador`. Para desfazer o ataque, rode `docker compose exec simulador python seguranca/intruso.py --desfazer`. Esse alarme fica aberto por mais 10 min, para ninguém perder um ataque curto, ou fecha antes se houver uma parada normal. Os outros fecham quando a leitura volta. Cada um manda o seu e-mail de encerramento. Faça o teste do simulador fora dos minutos 50 a 53, quando o link da Irlanda também cai, e fora do começo das horas pares, quando o México já está sem entregar.

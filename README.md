@@ -77,7 +77,7 @@ Critérios escritos antes de rodar, em [`run.py`](run.py). Saída completa em [`
 | C7 | SourceTimestamp do OPC UA igual ao instante UTC normalizado | 9 variáveis, diferença 0 s |
 | C8 | Sem normalizar, as três paradas espalhadas por mais de 5 h | 6,0 h entre 19:30 do México e 01:30 da Irlanda |
 
-**8 de 8 critérios passaram.** Os 53 testes em `tests/` também passam, incluindo a entrada do horário de verão (28/03/2027) e as consultas do dashboard rodando num PostgreSQL 16 de verdade.
+**8 de 8 critérios passaram.** Os 56 testes em `tests/` também passam, incluindo a entrada do horário de verão (28/03/2027) e as consultas do dashboard rodando num PostgreSQL 16 de verdade.
 
 ## Visão geral dos três sites
 
@@ -138,6 +138,7 @@ flowchart LR
 | Script do México | Idade do arquivo CSV mais novo na pasta de FTP | Mais de 180 s (aviso) |
 | CLP de São Paulo | `modbus.get` do agent 2, direto no CLP, registradores 0 e 1 em uint16 | Sem resposta há 2 min (aviso) |
 | Broker da Irlanda | `mqtt.get` do agent 2 assinando o tópico do sorter | Nenhuma mensagem há 2 min (aviso) |
+| Parada sem carimbo do CLP, em São Paulo | O estado foi a zero e o CLP não registrou a hora de uma parada nova | Na leitura seguinte, passados 15 s da parada (média) |
 | Gateway contra CLP | Velocidade lida direto no CLP contra a gravada pelo gateway | Mais de 0,1 m/s de diferença durante 5 min inteiros (média) |
 
 A severidade vem da consequência: alta quando o plantão fica cego, média quando o painel mostra dado errado sem ninguém perceber, aviso quando falta dado e a falta aparece. A regra e a ficha de cada alarme estão em [ALARMES.md](ALARMES.md).
@@ -149,6 +150,8 @@ A severidade vem da consequência: alta quando o plantão fica cego, média quan
 ![Alarme de dado congelado no Zabbix](results/zabbix_dado_congelado.png)
 
 **O alarme disparou num Zabbix 7.0 real, em 28/12/2026.** Os registradores do CLP de São Paulo foram congelados às 18:13:00 UTC, com o gateway ainda publicando. O alarme abriu às 18:22:57, só para São Paulo, com o atraso do dado em 2,8 s e o Grafana mostrando os três sites em RODANDO. O CLP voltou às 18:23:49 e o alarme fechou às 18:23:57.
+
+**Parada que o CLP não registrou.** Quando o programa do CLP para o sorter, ele carimba a hora. Quem zera o estado pela rede não carimba nada, e no painel as duas paradas são iguais. O alarme compara as duas coisas. A história completa, com o ataque visto pela rede, está em [seguranca/](seguranca/README.md).
 
 **Sem alarme em cascata.** Com o link da Irlanda fora, o alarme "nenhuma mensagem no broker" e o de dado atrasado da Irlanda ficam suprimidos por dependência. Com o script do México ou o CLP de São Paulo parado, o de dado atrasado do site também. O plantão recebe a causa, não cinco sintomas.
 
@@ -248,6 +251,7 @@ PG_DSN="<DSN do PostgreSQL>" python grafana/previa_supervisor.py
 - Dos alarmes do painel do supervisor, só o de sorter parado avisa por e-mail. O de no-read depende da tabela `contagem`, que o modo ao vivo não grava.
 - O envio foi testado com o Mailpit, sem autenticação nem criptografia. Um servidor externo com senha e TLS ainda não foi testado.
 - Num Zabbix 7.0 real, todos os tipos de gatilho do template já foram vistos abrindo e fechando. Dado congelado foi provocado só em São Paulo.
+- O alarme de parada sem carimbo só existe em São Paulo, porque só aquele CLP registra a hora da parada. Ele olha a parada mais recente, então não vê um ataque que caiba entre duas leituras do gateway (5 s), nem um intruso que escreva também um carimbo falso. Uma parada normal logo depois do ataque fecha o alarme.
 - Se o México nunca entregou um arquivo, por exemplo ao subir tudo nos primeiros minutos de uma hora par, a sonda responde idade -1 e nenhum alarme do México toca até o primeiro arquivo chegar.
 - O Zabbix em Docker já vem com um host "Zabbix server" que procura um agent que não existe no compose. O aviso "Zabbix agent is not available" é dele, não dos sorters, e some ao desativar esse host.
 - A detecção de dado congelado depende do contador de caixas. Ela não vê um CLP que congelou com o sorter parado, nem um sensor de velocidade travado sozinho, e só volta a avaliar um site quando a janela inteira for de operação (até 10 min depois de uma parada). Um sorter rodando vazio por mais de 10 min seria acusado sem estar congelado. Nesse caso, aumente `JANELA_CONGELADO_S`.

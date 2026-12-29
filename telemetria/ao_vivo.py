@@ -7,6 +7,7 @@ PASSO em segundos (5), DURACAO em segundos (0 = para sempre).
 Caos programado a cada hora: São Paulo para dos minutos 10 a 12, Irlanda de 25 a 27, México de 40 a 42.
 O link da Irlanda cai dos minutos 50 a 53 e a borda guarda as mensagens.
 Nas horas pares, o script do México para de entregar arquivos dos minutos 0 a 11 e depois entrega tudo de uma vez.
+O CLP de São Paulo obedece a quem escreve no registrador de estado, como um CLP sem proteção. Ver seguranca/intruso.py.
 """
 import asyncio, json, logging, os, time
 from datetime import datetime, timezone, timedelta
@@ -39,13 +40,22 @@ def parado(site, t):
     return a <= t.minute < b
 
 
-def atualizar(s, t, passo):
-    s.estado = 0 if parado(s.site, t) else 1
+def atualizar(s, t, passo, parada_externa=False):
+    """parada_externa: alguém zerou o estado pela rede. O sorter para, mas o programa do CLP não carimba a hora."""
+    novo = 0 if parado(s.site, t) or parada_externa else 1
+    if s.estado and not novo and not parada_externa:
+        s.ultima_parada = t
+    s.estado = novo
     alvo = NOMINAL[s.site] * s.estado
     dv = 0.4 * passo
     s.velocidade = min(alvo, s.velocidade + dv) if alvo > s.velocidade else max(alvo, s.velocidade - dv)
     if s.estado:
         s.caixas += CAIXAS_POR_SEGUNDO[s.site] * passo * s.velocidade / NOMINAL[s.site]
+
+
+def carimbo_novo(amostra, ultimo):
+    """O CLP repete o último carimbo a cada leitura. Só vale gravar quando ele muda mais que a folga da correção do relógio."""
+    return ultimo is None or abs((amostra.ts_utc - ultimo).total_seconds()) > 2
 
 
 def gravar(con, amostras):
@@ -91,13 +101,20 @@ async def main():
 
     sorters = {s: Sorter(s, velocidade=NOMINAL[s]) for s in NOMINAL}
     lidos, lote, seq, inicio = set(), [], 0, time.monotonic()
+    escrito, externa, carimbo = None, False, None
     while not duracao or time.monotonic() - inicio < duracao:
         t = datetime.now(timezone.utc).replace(microsecond=0)
+        no_clp = ctx[0].getValues(3, sp.REG_ESTADO, 1)[0]
+        if escrito is not None and no_clp != escrito:          # o estado mudou sem ser o programa do CLP
+            externa = no_clp == 0
         for s in sorters.values():
-            atualizar(s, t, passo)
+            atualizar(s, t, passo, externa and s.site == "sao-paulo")
+        escrito = sorters["sao-paulo"].estado
         ctx[0].setValues(3, 0, sp.registradores(sorters["sao-paulo"], t))
         rr = await cli.read_holding_registers(0, count=sp.TAMANHO)
-        gravar(con, [a for a in modbus_sp.decodificar(rr.registers, t, corr) if a.sinal != "ultima_parada"])
+        amostras = [a for a in modbus_sp.decodificar(rr.registers, t, corr) if a.sinal != "ultima_parada" or carimbo_novo(a, carimbo)]
+        carimbo = next((a.ts_utc for a in amostras if a.sinal == "ultima_parada"), carimbo)
+        gravar(con, amostras)                                  # estado e carimbo na mesma transação
         seq += 1
         link_ok = not (LINK_IE_FORA[0] <= t.minute < LINK_IE_FORA[1])
         envios = []

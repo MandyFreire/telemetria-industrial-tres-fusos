@@ -21,12 +21,12 @@ A regra que decide o que vira alarme, e a ficha de cada um. Os princípios são 
 <!-- distribuicao -->
 | Severidade | Gatilhos | Parte do total |
 | --- | --- | --- |
-| Alta | 1 | 8 % |
-| Média | 4 | 31 % |
-| Aviso | 8 | 62 % |
+| Alta | 1 | 7 % |
+| Média | 5 | 36 % |
+| Aviso | 8 | 57 % |
 <!-- fim -->
 
-A YA-711 sugere cerca de 5 % na prioridade alta, 15 % na intermediária e 80 % na baixa. Com 13 gatilhos, um só já pesa 8 %, então o que vale aqui é a ordem: poucos altos, muitos avisos. Antes desta revisão eram 7 altos em 13.
+A YA-711 sugere cerca de 5 % na prioridade alta, 15 % na intermediária e 80 % na baixa. Com 14 gatilhos, um só já pesa 7 %, então o que vale aqui é a ordem: poucos altos, muitos avisos. Na primeira versão eram 7 altos em 13.
 
 ## Fichas do plantão
 
@@ -60,6 +60,16 @@ A YA-711 sugere cerca de 5 % na prioridade alta, 15 % na intermediária e 80 % n
 - **O que significa:** A leitura direta do CLP e a do gateway ficaram diferentes por 5 min inteiros.
 - **Causa provável:** Mapa de registradores ou ordem das palavras mudou, ou o CLP congelou para o gateway.
 - **O que fazer:** Confirme a velocidade no equipamento para saber qual lado está certo. Depois reveja a última mudança no CLP ou no gateway.
+
+### Parada sem carimbo do CLP
+
+| Severidade | Prazo para agir |
+| --- | --- |
+| Média | 1 h |
+
+- **O que significa:** O sorter de São Paulo aparece parado, mas o CLP não carimbou a hora da parada. O painel mostra uma parada comum.
+- **Causa provável:** Alguém escreveu no registrador de estado pela rede, ou o programa do CLP mudou.
+- **O que fazer:** Confirme no equipamento se ele parou e avise o supervisor. Descubra quem falou com o CLP na porta Modbus e bloqueie o que não for o gateway. Só religue depois.
 
 ### CLP sem resposta por Modbus
 

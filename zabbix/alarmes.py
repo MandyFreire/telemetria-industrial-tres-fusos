@@ -23,6 +23,11 @@ ALARMES = {
                     "A leitura direta do CLP e a do gateway ficaram diferentes por 5 min inteiros.",
                     "Mapa de registradores ou ordem das palavras mudou, ou o CLP congelou para o gateway.",
                     "Confirme a velocidade no equipamento para saber qual lado está certo. Depois reveja a última mudança no CLP ou no gateway."),
+    "sem_carimbo": ("Parada sem carimbo do CLP", "AVERAGE", "security",
+                    "O sorter de São Paulo aparece parado, mas o CLP não carimbou a hora da parada. O painel mostra uma parada comum.",
+                    "Alguém escreveu no registrador de estado pela rede, ou o programa do CLP mudou.",
+                    "Confirme no equipamento se ele parou e avise o supervisor. Descubra quem falou com o CLP na porta Modbus e bloqueie o que não for o gateway."
+                    " Só religue depois."),
     "clp": ("CLP sem resposta por Modbus", "WARNING", "availability",
             "O Zabbix não lê o CLP de São Paulo há 2 min.",
             "CLP desligado, rede interrompida ou porta 502 bloqueada.",

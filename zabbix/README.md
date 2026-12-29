@@ -55,6 +55,7 @@ Num Zabbix que você já tem: importe `template_telemetria_tres_fusos.yaml`, lig
 | Irlanda, mensagens guardadas na borda | Dependente | `tres_fusos.ie.fila` |
 | México, idade do último arquivo CSV | Dependente | `tres_fusos.mx.ftp_idade` |
 | São Paulo, velocidade gravada pelo gateway | Dependente | `tres_fusos.sp.vel_gateway` |
+| São Paulo, parada sem carimbo do CLP (1 sem carimbo, 0 normal) | Dependente | `tres_fusos.sp.parada_sem_carimbo` |
 | São Paulo, registradores 0 e 1 do CLP (Modbus direto) | Agent 2, checagem ativa | `modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16]` |
 | São Paulo, velocidade lida direto no CLP | Dependente | `tres_fusos.sp.vel_clp` |
 | Irlanda, mensagens do sorter no broker (MQTT) | Agent 2, checagem ativa | `mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"]` |
@@ -78,6 +79,7 @@ O que fazer em cada um está em [ALARMES.md](../ALARMES.md). O e-mail leva o lin
 | Irlanda, link da borda fora do ar | Aviso | `max(/Telemetria tres fusos/tres_fusos.ie.link,1m)=0` | - |
 | Irlanda, fila da borda acima de {$FILA.MAX} | Aviso | `last(/Telemetria tres fusos/tres_fusos.ie.fila)>{$FILA.MAX}` | - |
 | México, nenhum arquivo novo há mais de {$FTP.IDADE.MAX} s | Aviso | `last(/Telemetria tres fusos/tres_fusos.mx.ftp_idade)>{$FTP.IDADE.MAX}` | - |
+| São Paulo, sorter parado sem o CLP carimbar a parada | Média | `last(/Telemetria tres fusos/tres_fusos.sp.parada_sem_carimbo)=1` | - |
 | São Paulo, CLP sem resposta por Modbus | Aviso | `nodata(/Telemetria tres fusos/modbus.get[tcp://{$CLP.SP.ENDERECO},1,3,0,2,uint16],2m)=1` | - |
 | Irlanda, nenhuma mensagem no broker há 2 min | Aviso | `nodata(/Telemetria tres fusos/mqtt.get["tcp://{$BROKER.IE}","irlanda/sorter01/telemetria"],2m)=1` | Irlanda, link da borda fora do ar |
 | São Paulo, gateway e CLP discordam da velocidade | Média | `min(/Telemetria tres fusos/tres_fusos.sp.vel_clp,5m)-max(/Telemetria tres fusos/tres_fusos.sp.vel_gateway,5m)>{$DIVERGENCIA.MAX} or min(/Telemetria tres fusos/tres_fusos.sp.vel_gateway,5m)-max(/Telemetria tres fusos/tres_fusos.sp.vel_clp,5m)>{$DIVERGENCIA.MAX}` | - |

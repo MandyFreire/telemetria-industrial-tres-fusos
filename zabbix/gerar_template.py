@@ -76,6 +76,9 @@ itens += [
     dep("tres_fusos.mx.ftp_idade", "México, idade do último arquivo CSV", "$.mexico.ftp_idade_s", etq("ftp", "mexico"), unidade="s",
         triggers=[trig(FTP_NOME, FTP_EXPR, "ftp", valor="Último arquivo há {ITEM.LASTVALUE1}")]),
     dep("tres_fusos.sp.vel_gateway", "São Paulo, velocidade gravada pelo gateway", "$.sao_paulo.velocidade_gateway", etq("gateway", "sao-paulo"), unidade="m/s"),
+    dep("tres_fusos.sp.parada_sem_carimbo", "São Paulo, parada sem carimbo do CLP (1 sem carimbo, 0 normal)", "$.sao_paulo.parada_sem_carimbo",
+        etq("clp", "sao-paulo"), tipo="UNSIGNED", mapa="Carimbo da parada",
+        triggers=[trig("São Paulo, sorter parado sem o CLP carimbar a parada", f"last(/{T}/tres_fusos.sp.parada_sem_carimbo)=1", "sem_carimbo")]),
     {"uuid": u("modbus"), "name": "São Paulo, registradores 0 e 1 do CLP (Modbus direto)", "type": "ZABBIX_ACTIVE",
      "key": K_MODBUS, "delay": "30s", "history": "1d", "value_type": "TEXT", "trends": "0", "tags": etq("clp", "sao-paulo"),
      "description": "Leitura independente do gateway: o agent 2 fala com o CLP sem passar por ele.",
@@ -101,7 +104,7 @@ macros = [("{$SONDA.URL}", "http://sonda:8088/saude", "Endpoint da sonda de saú
           # menor que o tempo que o "dado atrasado" leva para abrir (ATRASO.MAX mais 2 min), senão o sintoma avisa antes da causa
           ("{$FTP.IDADE.MAX}", "180", "Idade máxima do último arquivo do México, em segundos"),
           ("{$DIVERGENCIA.MAX}", "0.1", "Diferença máxima de velocidade entre CLP e gateway, em m/s")]
-mapas = {"Dado congelado": {"0": "Normal", "1": "Congelado"}, "Link": {"0": "Fora", "1": "No ar"}}
+mapas = {"Dado congelado": {"0": "Normal", "1": "Congelado"}, "Carimbo da parada": {"0": "Normal", "1": "Sem carimbo"}, "Link": {"0": "Fora", "1": "No ar"}}
 
 
 def quadro(x, y, larg, alt, tipo, nome, campos):

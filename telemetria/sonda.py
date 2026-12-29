@@ -12,6 +12,9 @@ publicando o último valor. Velocidade e estado não servem de prova, porque fic
 com o sorter rodando normalmente. A prova é o contador de caixas: se o estado diz "rodando"
 na janela inteira e o contador não anda, o dado está congelado. Com o sorter parado o contador
 fica parado mesmo, então nada é acusado.
+
+E aponta PARADA SEM CARIMBO em São Paulo. Quando o programa do CLP para o sorter, ele carimba a hora em ultima_parada.
+Se o estado foi a zero e não há carimbo novo, quem parou não foi o programa: alguém escreveu no registrador pela rede.
 """
 import json, os, time
 from datetime import datetime, timedelta, timezone
@@ -34,6 +37,27 @@ def congelado(caixas, estados, cobertura_s, janela_s=JANELA_CONGELADO_S, min_amo
         return False
     return bool(estados) and all(e == 1 for e in estados) and max(caixas) == min(caixas)
 
+ESPERA_CARIMBO_S = 15        # tempo para o carimbo chegar antes de acusar
+FOLGA_CARIMBO_S = 5          # erro aceito na correção do relógio do CLP
+RETEM_CARIMBO_S = 600        # uma parada curta continua acusada por este tempo, senão some entre duas leituras do Zabbix
+
+
+def parada_sem_carimbo(cur, site, agora):
+    """1 quando a parada mais recente do site começou sem o CLP carimbar a hora. Olha a parada em curso ou a que acabou há pouco."""
+    estado = "SELECT {}(ts) FROM telemetria WHERE site = %s AND sinal = 'estado' AND valor = %s AND ts > %s AND ts <= %s"
+    um = lambda sql, *p: cur.execute(sql, p).fetchone()[0]
+    inicio_dos_tempos = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    fim = um(estado.format("max"), site, 0, agora - timedelta(seconds=RETEM_CARIMBO_S), agora)
+    rodava = fim and um(estado.format("max"), site, 1, inicio_dos_tempos, fim)
+    if not rodava:                                             # rodando há muito tempo, ou já parado quando o histórico começa
+        return 0
+    parou = um(estado.format("min"), site, 0, rodava, fim)
+    if (agora - parou).total_seconds() < ESPERA_CARIMBO_S:
+        return 0
+    folga = timedelta(seconds=FOLGA_CARIMBO_S)
+    return int(not um("SELECT count(*) FROM telemetria WHERE site = %s AND sinal = 'ultima_parada' AND ts BETWEEN %s AND %s",
+                      site, rodava - folga, parou + folga))
+
 
 def medir(dsn, estado_arq, pasta_ftp, agora=None):
     agora = agora or datetime.now(timezone.utc)
@@ -51,7 +75,7 @@ def medir(dsn, estado_arq, pasta_ftp, agora=None):
             out["sites"][site]["congelado"] = int(congelado(*cur.fetchone()))
         cur.execute("SELECT valor FROM telemetria WHERE tag = %s AND ts <= %s ORDER BY ts DESC LIMIT 1", ("sao-paulo/sorter01/velocidade", agora))
         r = cur.fetchone()
-        out["sao_paulo"] = {"velocidade_gateway": r[0] if r else None}
+        out["sao_paulo"] = {"velocidade_gateway": r[0] if r else None, "parada_sem_carimbo": parada_sem_carimbo(cur, "sao-paulo", agora)}
     try:
         e = json.loads(Path(estado_arq).read_text())
         out["irlanda"] = {"link_ok": int(e["irlanda"]["link_ok"]), "fila": int(e["irlanda"]["fila"]),
