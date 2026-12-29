@@ -2,6 +2,8 @@
 
 > **Projeto didático.** Os três sites, os equipamentos, os dados e o incidente são simulados para estudar integração de dados industriais. Não representam nenhuma empresa, planta ou viagem real.
 
+**Primeira vez por aqui?** Comece pelo [COMECE_AQUI.md](COMECE_AQUI.md). Em 10 minutos, só com Python, você roda os três sites no seu computador.
+
 Três sorters de intralogística em três países, cada um falando um protocolo diferente e cada um com o seu relógio. O projeto junta tudo em um dado só, com uma hora só, e mostra o que dá errado quando isso não é feito.
 
 [![testes](https://github.com/MandyFreire/telemetria-industrial-tres-fusos/actions/workflows/testes.yml/badge.svg)](https://github.com/MandyFreire/telemetria-industrial-tres-fusos/actions/workflows/testes.yml)
