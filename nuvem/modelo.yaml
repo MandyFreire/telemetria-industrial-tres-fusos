@@ -1,0 +1,212 @@
+# Gerado por nuvem/gerar_modelo.py. Não edite aqui.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Telemetria em tres fusos. IoT Core, DynamoDB e alarme de site sem dado. Projeto didatico.
+Parameters:
+  Email:
+    Type: String
+    Description: Recebe os avisos do alarme e do orcamento
+  LimiteOrcamento:
+    Type: Number
+    Default: 1
+    Description: Aviso de gasto da conta inteira, em dolares por mes
+Resources:
+  Orcamento:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: tres-fusos
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref LimiteOrcamento, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref Email}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref Email}]
+  Tabela:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: tres-fusos-minuto
+      # Capacidade fixa de proposito: a cota gratuita nao cobre o modo sob demanda
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 5, WriteCapacityUnits: 10}
+      AttributeDefinitions:
+        - {AttributeName: site, AttributeType: S}
+        - {AttributeName: ts_utc, AttributeType: S}
+      KeySchema:
+        - {AttributeName: site, KeyType: HASH}
+        - {AttributeName: ts_utc, KeyType: RANGE}
+  Borda:
+    Type: AWS::IoT::Thing
+    Properties: {ThingName: borda-tres-fusos}
+  PoliticaBorda:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyName: borda-tres-fusos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: iot:Connect
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:client/borda-tres-fusos"
+          - Effect: Allow
+            Action: iot:Publish
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/$aws/rules/tres_fusos_minuto/tres-fusos/*/minuto"
+  LogErros:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {LogGroupName: /tres-fusos/regra-erros, RetentionInDays: 14}
+  PapelRegra:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: iot.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: gravar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "dynamodb:PutItem", Resource: !GetAtt Tabela.Arn}
+              - Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:DescribeLogStreams", "logs:PutLogEvents"]
+                Resource: !GetAtt LogErros.Arn
+  Regra:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: tres_fusos_minuto
+      TopicRulePayload:
+        AwsIotSqlVersion: "2016-03-23"
+        # O site vem do topico, que o certificado restringe. recebido_ms e a hora da nuvem, para comparar com a da origem
+        Sql: "SELECT *, topic(2) AS site, timestamp() AS recebido_ms FROM 'tres-fusos/+/minuto'"
+        Actions:
+          - DynamoDBv2: {PutItem: {TableName: !Ref Tabela}, RoleArn: !GetAtt PapelRegra.Arn}
+        ErrorAction:
+          CloudwatchLogs: {LogGroupName: !Ref LogErros, RoleArn: !GetAtt PapelRegra.Arn}
+  Avisos:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: tres-fusos-avisos
+      Subscription: [{Protocol: email, Endpoint: !Ref Email}]
+  LogAlarme:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {LogGroupName: /aws/lambda/tres-fusos-alarme, RetentionInDays: 14}
+  PapelAlarme:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: alarme
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["dynamodb:Query", "dynamodb:GetItem", "dynamodb:PutItem"], Resource: !GetAtt Tabela.Arn}
+              - {Effect: Allow, Action: "sns:Publish", Resource: !Ref Avisos}
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !Sub "${LogAlarme.Arn}"}
+  Alarme:
+    Type: AWS::Lambda::Function
+    DependsOn: LogAlarme
+    Properties:
+      FunctionName: tres-fusos-alarme
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 15
+      Role: !GetAtt PapelAlarme.Arn
+      Environment: {Variables: {TABELA: !Ref Tabela, AVISOS: !Ref Avisos, LIMITE_S: "300"}}
+      Code:
+        ZipFile: |
+          """Lambda do alarme "site parou de mandar dado". Roda a cada minuto e avisa por e-mail na abertura e no encerramento.
+
+          Mede a idade da hora de ORIGEM do último minuto, não a hora de chegada: uma fila antiga sendo despejada não fecha o alarme.
+          """
+          import os
+          from datetime import datetime, timedelta, timezone
+
+          import boto3
+          from boto3.dynamodb.conditions import Key
+
+          SITES = {"sao-paulo": "São Paulo", "irlanda": "Irlanda", "mexico": "México"}
+          LIMITE_S = int(os.environ.get("LIMITE_S", 300))
+          FOLGA_S = 120                                    # hora no futuro além disto é relógio errado e não prova que o site está vivo
+
+
+          def iso(t):
+              return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+          def idade(tabela, site, agora):
+              r = tabela.query(KeyConditionExpression=Key("site").eq(site) & Key("ts_utc").lte(iso(agora + timedelta(seconds=FOLGA_S))),
+                               ScanIndexForward=False, Limit=1)["Items"]
+              if not r:
+                  return None, None
+              ultimo = r[0]["ts_utc"]
+              # ts_utc é o começo do minuto; o dado vai até 60 s depois
+              fim = datetime.strptime(ultimo, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) + timedelta(seconds=60)
+              return (agora - fim).total_seconds(), ultimo
+
+
+          def verificar(tabela, avisar, agora):
+              saida = {}
+              for site, nome in SITES.items():
+                  chave = {"site": "alarme#" + site, "ts_utc": "estado"}
+                  antes = tabela.get_item(Key=chave).get("Item", {})
+                  seg, ultimo = idade(tabela, site, agora)
+                  aberto = seg is None or seg > LIMITE_S
+                  saida[site] = "ABERTO" if aberto else "NORMAL"
+                  if aberto == antes.get("aberto", False):
+                      continue
+                  if aberto:
+                      quando = f"Último dado: {ultimo} (UTC), há {int(seg // 60)} min." if ultimo else "Nenhum dado recebido até agora."
+                      avisar(f"{nome} parou de mandar dado", f"{quando}\nA conexão pode estar verde mesmo assim. Confira o gateway, o link e o envio para a nuvem.")
+                  else:
+                      avisar(f"{nome} voltou a mandar dado", f"Último dado: {ultimo} (UTC).\nSem dado desde {antes.get('desde', '?')} (UTC).")
+                  # grava depois de avisar: se o aviso falhar, a próxima execução tenta de novo
+                  tabela.put_item(Item={**chave, "aberto": aberto, "desde": (ultimo or iso(agora)) if aberto else iso(agora)})
+              return saida
+
+
+          def handler(evento, contexto):
+              tabela = boto3.resource("dynamodb").Table(os.environ["TABELA"])
+              sns = boto3.client("sns")
+              # o assunto do SNS só aceita ASCII; o nome com acento vai no corpo
+              def avisar(assunto, corpo):
+                  ascii_ = assunto.translate(str.maketrans("ãéç", "aec"))
+                  sns.publish(TopicArn=os.environ["AVISOS"], Subject=ascii_, Message=f"{assunto}\n\n{corpo}")
+              return verificar(tabela, avisar, datetime.now(timezone.utc))
+  PapelAgenda:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: scheduler.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: chamar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Alarme.Arn}
+  Agenda:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: tres-fusos-alarme
+      ScheduleExpression: rate(1 minute)
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target:
+        Arn: !GetAtt Alarme.Arn
+        RoleArn: !GetAtt PapelAgenda.Arn
+        RetryPolicy: {MaximumRetryAttempts: 0}

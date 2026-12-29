@@ -46,6 +46,22 @@ services:
     command: sh -c "pip install -q -r requirements.txt && python -m telemetria.sonda"
     restart: unless-stopped
 
+  # envio para a AWS. Só sobe com --profile nuvem, depois dos passos de docs/plano-aws.md
+  nuvem:
+    <<: *python
+    profiles: [nuvem]
+    depends_on: {simulador: {condition: service_started}}
+    volumes: [".:/app:ro", "./certs:/certs:ro"]
+    environment:
+      <<: *env
+      MQTT_HOST: ${MQTT_HOST:-}
+      MQTT_CERT: /certs/borda.pem
+      MQTT_CHAVE: /certs/borda.key
+      MQTT_CA: /certs/ca.pem
+      PYTHONUNBUFFERED: "1"
+    command: sh -c "pip install -q 'paho-mqtt>=2,<3' 'psycopg[binary]' && python -m telemetria.nuvem"
+    restart: unless-stopped
+
   zabbix-db:
     image: postgres:16
     environment: {POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:-troque-esta-senha}", POSTGRES_DB: zabbix}

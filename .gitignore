@@ -5,3 +5,4 @@ results/grafico.json
 results/ftp_ao_vivo/
 results/estado_borda.json
 .env
+certs/

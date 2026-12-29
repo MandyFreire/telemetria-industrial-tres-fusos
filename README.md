@@ -17,7 +17,7 @@ Três sorters de intralogística em três países, cada um falando um protocolo 
 | [FALHAS.md](FALHAS.md) | Falhas prontas para provocar e o que observar |
 | [zabbix/README.md](zabbix/README.md) | O template do Zabbix: macros, itens e gatilhos |
 | [seguranca/README.md](seguranca/README.md) | Um intruso escreve no CLP: o que o SCADA vê e o que o Suricata vê |
-| [docs/plano-aws.md](docs/plano-aws.md) | Plano para a AWS, com custo por mês, alternativas e fases |
+| [docs/plano-aws.md](docs/plano-aws.md) | Os três sites mandando dado para a AWS por centavos, com alarme de site sem dado, e o plano maior |
 
 ![Antes e depois da normalização do tempo](results/antes_depois.png)
 
@@ -263,7 +263,7 @@ PG_DSN="<DSN do PostgreSQL>" python grafana/previa_supervisor.py
 
 ## Próximos passos
 
-1. Deploy na AWS, seguindo o [plano com tabela de custo](docs/plano-aws.md): servidor no Lightsail e IoT Core, com o IoT SiteWise como experimento.
+1. Ligar a [etapa 1 da AWS](docs/plano-aws.md): o código está em `telemetria/nuvem.py` e `nuvem/`, testado sem conta na AWS. Falta rodar numa conta de verdade.
 2. Caos de rede com latência e perda reais entre contêineres.
 3. Cenário completo, com os três sites, também na entrada do horário de verão. Hoje só o caminho da Irlanda tem teste para 28/03/2027.
 
